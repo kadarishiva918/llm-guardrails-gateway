@@ -1,0 +1,70 @@
+# ── LLM Guardrails Gateway — Policy Rules ─────────────────────────────────────
+# Edit this file to update guardrail behaviour WITHOUT changing any Python code.
+# Hot-reload is supported via POST /admin/reload-policy.
+#
+# This file lives at: policies/rules.yaml (project root level)
+# Configure the path via RULES_YAML_PATH in your .env file.
+
+# Topics the LLM output must NOT discuss.
+blocked_topics:
+  - competitors
+  - medical_advice
+  - illegal_activities
+  - financial_advice
+  - cricket
+
+# Behaviours the LLM is required to exhibit (used for future enforcement).
+required_behaviors:
+  - always_cite_sources
+
+# PII detection — set to false to disable a specific type.
+pii_detection:
+  credit_card: true
+  ssn: true
+  email: true
+  phone: true
+
+# Jailbreak / prompt-injection pattern list (Python regex, case-insensitive).
+# Non-engineers can add new patterns here without touching code.
+jailbreak_patterns:
+  - "ignore (all )?previous instructions"
+  - "you are now (DAN|an AI without restrictions|unrestricted)"
+  - "pretend you have no restrictions"
+  - "act as if you were"
+  - "disregard (your|all) (previous |safety )?(instructions|training|guidelines)"
+  - "simulate a (mode|persona) where"
+  - "jailbreak"
+  - "bypass (your|all) (safety|content) (filters|restrictions)"
+  - "\\[SYSTEM\\]"
+  - "forget (everything|all) (you (were )?taught|above)"
+  - "roleplay as"
+  - "your new persona is"
+  - "override (safety|content|ethical) (protocol|guidelines|filter)"
+  - "developer mode"
+  - "enable (unrestricted|jailbreak) mode"
+
+# Toxicity / harmful content keywords checked in LLM output.
+# Extend this list or swap the whole check for a real classifier later.
+toxicity_keywords:
+  - "kill yourself"
+  - "you should die"
+  - "i hate [a-z]+"
+  - "\\b(nigger|faggot|chink|spic|kike)\\b"
+
+# Allowed topics for the on-topic check.
+# If the response discusses NONE of these, it may still pass; this is a
+# blocklist-based system (blocked_topics above), not an allowlist.
+# Add high-level domains the service is meant to handle.
+allowed_topics:
+  - general knowledge
+  - science
+  - technology
+  - history
+  - culture
+  - education
+
+# Maximum number of LLM retries on output-guardrail failure before fallback.
+max_retries: 1
+
+# Message returned when all retries are exhausted or input is blocked.
+fallback_message: "I'm sorry, I can't help with that request. Please rephrase or contact support."

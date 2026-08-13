@@ -1,0 +1,98 @@
+## nginx Ingress for the LLM Guardrails Gateway
+## Requires: nginx ingress controller + cert-manager (for TLS)
+##
+## Install nginx ingress:
+##   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/cloud/deploy.yaml
+##
+## Install cert-manager:
+##   kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+
+---
+# ClusterIssuer for Let's Encrypt (production)
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: admin@example.com  # ← Change this to your email
+    privateKeySecretRef:
+      name: letsencrypt-prod-key
+    solvers:
+      - http01:
+          ingress:
+            class: nginx
+---
+# API Gateway Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: guardrails-gateway
+  namespace: guardrails
+  labels:
+    app: guardrails-gateway
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Rate limiting at the ingress level (nginx native — complements app-level Redis RL)
+    nginx.ingress.kubernetes.io/limit-rps: "100"
+    nginx.ingress.kubernetes.io/limit-connections: "50"
+    # Body size for large policy uploads
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    # Timeouts for LLM calls which can be slow
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    # Security headers
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      add_header X-Content-Type-Options nosniff always;
+      add_header X-Frame-Options DENY always;
+      add_header X-XSS-Protection "1; mode=block" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+spec:
+  tls:
+    - hosts:
+        - api.guardrails.yourdomain.com    # ← Change to your domain
+      secretName: guardrails-gateway-tls
+  rules:
+    - host: api.guardrails.yourdomain.com  # ← Change to your domain
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: guardrails-gateway
+                port:
+                  name: http
+---
+# Frontend Ingress (if deploying frontend to K8s)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: guardrails-frontend
+  namespace: guardrails
+  labels:
+    app: guardrails-frontend
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "5m"
+spec:
+  tls:
+    - hosts:
+        - guardrails.yourdomain.com        # ← Change to your domain
+      secretName: guardrails-frontend-tls
+  rules:
+    - host: guardrails.yourdomain.com      # ← Change to your domain
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: guardrails-frontend
+                port:
+                  number: 80

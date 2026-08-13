@@ -1,0 +1,9 @@
+# ── MOVED ─────────────────────────────────────────────────────────────────────
+# This file has been relocated to:  policies/rules.yaml  (project root)
+#
+# Update your RULES_YAML_PATH environment variable:
+#   RULES_YAML_PATH=policies/rules.yaml
+#
+# The policy engine (app/policy/policy_engine.py) will log a warning if it
+# loads this stub file and fall back to built-in defaults.
+# ─────────────────────────────────────────────────────────────────────────────

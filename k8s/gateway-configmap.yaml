@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: guardrails-config
+  namespace: guardrails
+  labels:
+    app: guardrails-gateway
+data:
+  # App settings
+  APP_TITLE: "LLM Guardrails Gateway"
+  APP_VERSION: "3.0.0"
+  LOG_LEVEL: "INFO"
+  ENVIRONMENT: "production"
+
+  # LLM provider (can be overridden via policy)
+  LLM_PROVIDER: "gemini"
+
+  # Rate limiting
+  RATE_LIMIT_ENABLED: "true"
+  DEFAULT_RPM: "60"
+  DEFAULT_RPD: "1000"
+
+  # Policy
+  RULES_YAML_PATH: "/app/policies/rules.yaml"
+
+  # CORS (adjust for your frontend domain)
+  CORS_ORIGINS: "https://guardrails.yourdomain.com"
+
+  # Seed admin (change password via /admin/users after first deploy)
+  SEED_ADMIN_USERNAME: "admin"
+  SEED_ADMIN_EMAIL: "admin@example.com"
+
+  # Embedding model for RAG
+  EMBEDDING_MODEL: "all-MiniLM-L6-v2"
+  EMBEDDING_DIM: "384"
+
+  # Ollama (optional — set OLLAMA_BASE_URL if using local models)
+  OLLAMA_BASE_URL: "http://ollama:11434"
+  OLLAMA_MODEL: "llama3"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: guardrails-policy
+  namespace: guardrails
+  labels:
+    app: guardrails-gateway
+data:
+  # Embedded fallback policy — used only when the policies/ volume mount is unavailable.
+  # The real rules.yaml is at: policies/rules.yaml (mounted as /app/policies/rules.yaml).
+  rules.yaml: |
+    policy:
+      name: "Default K8s Policy"
+      version: 1
+    input_guardrails:
+      jailbreak_detection:
+        enabled: true
+        sensitivity: high
+      pii_detection:
+        enabled: true
+        action: redact
+    output_guardrails:
+      toxicity:
+        enabled: true
+        threshold: 0.8
+      schema_validation:
+        enabled: false
+    rate_limits:
+      requests_per_minute: 60
+      requests_per_day: 1000
+    providers:
+      primary: gemini
+      fallback:
+        - openai
+        - mock
