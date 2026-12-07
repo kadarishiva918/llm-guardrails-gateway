@@ -39,15 +39,23 @@ def get_engine() -> AsyncEngine:
     if _engine is None:
         from app.config import get_settings
         s = get_settings()
-        _engine = create_async_engine(
-            s.database_url,
-            echo=s.debug,
-            pool_size=10,
-            max_overflow=20,
-            pool_pre_ping=True,          # detect stale connections
-            pool_recycle=3600,           # recycle connections every hour
-        )
-        logger.info("Async database engine created | url=%s", s.database_url.split("@")[-1])
+        # SQLite needs different connection args
+        if s.database_url.startswith("sqlite"):
+            _engine = create_async_engine(
+                s.database_url,
+                echo=s.debug,
+                connect_args={"check_same_thread": False},
+            )
+        else:
+            _engine = create_async_engine(
+                s.database_url,
+                echo=s.debug,
+                pool_size=10,
+                max_overflow=20,
+                pool_pre_ping=True,          # detect stale connections
+                pool_recycle=3600,           # recycle connections every hour
+            )
+        logger.info("Async database engine created | url=%s", s.database_url.split("@")[-1] if "@" in s.database_url else s.database_url)
     return _engine
 
 

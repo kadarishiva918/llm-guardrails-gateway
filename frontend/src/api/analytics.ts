@@ -2,6 +2,13 @@
  * Analytics API — typed wrappers for /v1/analytics/* endpoints.
  */
 import client from './client'
+import { getDemoMode } from '@/demo/state'
+import {
+  demoCostData,
+  demoOverview,
+  demoProviderBreakdown,
+  demoViolationsTimeseries,
+} from '@/demo/mocks'
 
 export interface OverviewData {
   requests_today: number
@@ -61,20 +68,32 @@ export interface ProviderBreakdown {
 }
 
 export const analyticsApi = {
-  getOverview: () =>
-    client.get<OverviewData>('/v1/analytics/overview').then(r => r.data),
+  getOverview: async () => {
+    if (getDemoMode()) return demoOverview()
+    return client.get<OverviewData>('/v1/analytics/overview').then(r => r.data)
+  },
 
-  getViolationsTimeseries: (days = 7, groupBy: 'hour' | 'day' = 'day') =>
-    client.get<ViolationTimeseries>('/v1/analytics/violations', {
+  getViolationsTimeseries: async (days = 7, groupBy: 'hour' | 'day' = 'day') => {
+    if (getDemoMode()) return demoViolationsTimeseries(days)
+    return client.get<ViolationTimeseries>('/v1/analytics/violations', {
       params: { days, group_by: groupBy },
-    }).then(r => r.data),
+    }).then(r => r.data)
+  },
 
-  getCostTimeseries: (days = 7) =>
-    client.get<CostData>('/v1/analytics/cost', { params: { days } }).then(r => r.data),
+  getCostTimeseries: async (days = 7) => {
+    if (getDemoMode()) return demoCostData(days)
+    return client.get<CostData>('/v1/analytics/cost', { params: { days } }).then(r => r.data)
+  },
 
-  getProviderBreakdown: (days = 7) =>
-    client.get<ProviderBreakdown>('/v1/analytics/providers', { params: { days } }).then(r => r.data),
+  getProviderBreakdown: async (days = 7) => {
+    if (getDemoMode()) return demoProviderBreakdown(days)
+    return client.get<ProviderBreakdown>('/v1/analytics/providers', { params: { days } }).then(r => r.data)
+  },
 
-  getRateLimitStats: () =>
-    client.get('/v1/analytics/rate-limits').then(r => r.data),
+  getRateLimitStats: async () => {
+    if (getDemoMode()) {
+      return { users_near_limit: 2, total_tracked: 48 }
+    }
+    return client.get('/v1/analytics/rate-limits').then(r => r.data)
+  },
 }

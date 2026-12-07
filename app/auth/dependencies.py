@@ -95,8 +95,9 @@ async def _resolve_user_from_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    import uuid
     result = await db.execute(
-        select(User).where(User.id == user_id, User.is_active == True)
+        select(User).where(User.id == uuid.UUID(user_id), User.is_active == True)
     )
     user = result.scalar_one_or_none()
     if user is None:

@@ -104,11 +104,39 @@ function policyToYaml(policy: Record<string, unknown>): string {
 }
 
 // ── Form view — non-engineer friendly ────────────────────────────────────────
-function FormView({ policy }: { policy: Record<string, unknown> }) {
+function FormView({
+  policy,
+  onChange,
+}: {
+  policy: Record<string, unknown>
+  onChange: (next: Record<string, unknown>) => void
+}) {
   const blockedTopics = (policy.blocked_topics as string[]) ?? []
   const piiDetection  = (policy.pii_detection as Record<string, boolean>) ?? {}
   const maxRetries    = policy.max_retries as number ?? 1
   const fallbackMsg   = policy.fallback_message as string ?? ''
+  const [topicDraft, setTopicDraft] = useState('')
+
+  const togglePii = (key: string) => {
+    onChange({
+      ...policy,
+      pii_detection: { ...piiDetection, [key]: !piiDetection[key] },
+    })
+  }
+
+  const removeTopic = (topic: string) => {
+    onChange({
+      ...policy,
+      blocked_topics: blockedTopics.filter(t => t !== topic),
+    })
+  }
+
+  const addTopic = () => {
+    const t = topicDraft.trim().toLowerCase().replace(/\s+/g, '_')
+    if (!t || blockedTopics.includes(t)) return
+    onChange({ ...policy, blocked_topics: [...blockedTopics, t] })
+    setTopicDraft('')
+  }
 
   return (
     <div className="p-5 space-y-6">
@@ -128,11 +156,29 @@ function FormView({ policy }: { policy: Record<string, unknown> }) {
             <p className="text-xs" style={{ color: '#334155' }}>None configured</p>
           ) : (
             blockedTopics.map(t => (
-              <span key={t} className="risk-blocked capitalize text-xs">
-                {t.replace(/_/g, ' ')}
-              </span>
+              <button
+                key={t}
+                type="button"
+                onClick={() => removeTopic(t)}
+                className="risk-blocked capitalize text-xs"
+                title="Remove topic"
+              >
+                {t.replace(/_/g, ' ')} ×
+              </button>
             ))
           )}
+        </div>
+        <div className="flex gap-2 mt-3">
+          <input
+            value={topicDraft}
+            onChange={e => setTopicDraft(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addTopic())}
+            placeholder="Add blocked topic"
+            className="flex-1 text-xs px-3 py-2 rounded-lg bg-theme-hover border border-theme text-theme-secondary"
+          />
+          <button type="button" className="btn-secondary text-xs" onClick={addTopic}>
+            Add
+          </button>
         </div>
       </div>
 
@@ -149,7 +195,11 @@ function FormView({ policy }: { policy: Record<string, unknown> }) {
         </div>
         <div className="space-y-2">
           {Object.entries(piiDetection).map(([k, v]) => (
-            <div key={k} className="flex items-center justify-between py-2 px-3 rounded-lg"
+            <button
+              key={k}
+              type="button"
+              onClick={() => togglePii(k)}
+              className="w-full flex items-center justify-between py-2 px-3 rounded-lg text-left"
               style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}
             >
               <div className="flex items-center gap-2">
@@ -165,7 +215,7 @@ function FormView({ policy }: { policy: Record<string, unknown> }) {
                 ? <ToggleRight size={22} style={{ color: '#34d399' }} />
                 : <ToggleLeft size={22} style={{ color: '#1e293b' }} />
               }
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -320,7 +370,7 @@ export default function PolicyViewer() {
 
       {/* ── Summary cards ── */}
       {policy && !loading && (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Blocked topics */}
           <div className="card-solid rounded-xl p-4">
             <div className="flex items-center gap-2 mb-3">
@@ -423,7 +473,7 @@ export default function PolicyViewer() {
               className="px-2 py-0.5 rounded text-[10px] font-semibold"
               style={{ background: 'rgba(255,255,255,0.04)', color: '#484f58' }}
             >
-              read-only
+              {viewMode === 'form' ? 'editable (local)' : 'read-only'}
             </span>
             <ChevronRight size={12} style={{ color: '#30363d' }} />
           </div>
@@ -446,7 +496,7 @@ export default function PolicyViewer() {
             className="overflow-auto max-h-[520px]"
             style={{ background: '#0d1117' }}
           >
-            {policy && <FormView policy={policy} />}
+            {policy && <FormView policy={policy} onChange={setPolicy} />}
           </div>
         )}
       </div>

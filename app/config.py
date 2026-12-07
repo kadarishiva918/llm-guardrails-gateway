@@ -28,13 +28,15 @@ class Settings(BaseSettings):
     app_version: str = "2.0.0"
     debug: bool = False
 
-    # ── Database (PostgreSQL) ─────────────────────────────────────────────────
+    # ── Database ────────────────────────────────────────────────────────────────
     database_url: str = "postgresql+asyncpg://guardrails:guardrails@localhost:5432/guardrails"
-    """Async SQLAlchemy URL using asyncpg driver."""
+    """Async SQLAlchemy URL. Use sqlite+aiosqlite:///./guardrails.db for local dev."""
 
     @property
     def sync_database_url(self) -> str:
-        """Synchronous URL for Alembic (strips asyncpg driver)."""
+        """Synchronous URL for Alembic."""
+        if self.database_url.startswith("sqlite"):
+            return self.database_url.replace("sqlite+aiosqlite://", "sqlite://")
         return self.database_url.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
 
     # ── Redis ─────────────────────────────────────────────────────────────────
@@ -101,7 +103,11 @@ class Settings(BaseSettings):
     otel_enabled: bool = False
 
     # ── CORS ──────────────────────────────────────────────────────────────────
-    cors_origins: List[str] = ["http://localhost:5173", "http://localhost:3000"]
+    cors_origins: List[str] = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://kadarishiva918.github.io",
+    ]
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -152,7 +152,7 @@ export default function Analytics() {
               <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v.toFixed(4)}`} width={70} />
               <Tooltip
                 contentStyle={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 12 }}
-                formatter={(v: number) => [`$${v.toFixed(6)}`, 'Cost']}
+                formatter={(v) => [`$${Number(v ?? 0).toFixed(6)}`, 'Cost']}
               />
               <Area type="monotone" dataKey="cost_usd" stroke="#10b981" fill="url(#costGrad)" strokeWidth={2} dot={false} />
             </AreaChart>
@@ -215,7 +215,7 @@ export default function Analytics() {
                   </Pie>
                   <Tooltip
                     contentStyle={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 12 }}
-                    formatter={(v: number) => [v.toLocaleString() + ' req']}
+                    formatter={(v) => [`${Number(v ?? 0).toLocaleString()} req`]}
                   />
                 </PieChart>
               </ResponsiveContainer>

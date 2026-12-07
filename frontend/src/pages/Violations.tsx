@@ -8,6 +8,9 @@ import type { ViolationRecord } from '@/api/gateway'
 import SeverityBadge from '@/components/SeverityBadge'
 import LoadingSpinner from '@/components/LoadingSpinner'
 import { cn } from '@/lib/utils'
+import ViolationDetailDrawer from '@/components/ViolationDetailDrawer'
+
+const PAGE_SIZE = 8
 
 export default function Violations() {
   const [records, setRecords]       = useState<ViolationRecord[]>([])
@@ -16,6 +19,9 @@ export default function Violations() {
   const [search, setSearch]         = useState('')
   const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('desc')
   const [stageFilter, setStageFilter] = useState<'all' | 'input' | 'output'>('all')
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'high' | 'medium' | 'low'>('all')
+  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState<ViolationRecord | null>(null)
 
   const load = async (quiet = false) => {
     if (!quiet) setLoading(true); else setRefreshing(true)
@@ -30,9 +36,14 @@ export default function Violations() {
 
   useEffect(() => { load() }, [])
 
+  useEffect(() => {
+    setPage(1)
+  }, [search, stageFilter, severityFilter])
+
   const filtered = records
     .filter(r => {
       if (stageFilter !== 'all' && r.stage !== stageFilter) return false
+      if (severityFilter !== 'all' && !r.violations.some(v => v.severity === severityFilter)) return false
       const q = search.toLowerCase()
       return (
         r.prompt_snippet.toLowerCase().includes(q) ||
@@ -49,6 +60,8 @@ export default function Violations() {
 
   const inputCount  = records.filter(r => r.stage === 'input').length
   const outputCount = records.filter(r => r.stage === 'output').length
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const pageRecords = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -151,6 +164,19 @@ export default function Violations() {
           ))}
         </div>
 
+        <select
+          value={severityFilter}
+          onChange={e => setSeverityFilter(e.target.value as typeof severityFilter)}
+          className="input text-xs py-2 w-36"
+          aria-label="Filter by severity"
+        >
+          <option value="all">All severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+
         <button
           id="violations-refresh"
           onClick={() => load(true)}
@@ -211,12 +237,16 @@ export default function Violations() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((rec, i) =>
+              {pageRecords.map((rec, i) =>
                 rec.violations.map((v, j) => (
                   <tr
                     key={`${i}-${j}`}
-                    className="animate-fade-in"
+                    className="animate-fade-in cursor-pointer"
                     style={{ animationDelay: `${i * 25}ms` }}
+                    onClick={() => setSelected(rec)}
+                    onKeyDown={e => e.key === 'Enter' && setSelected(rec)}
+                    tabIndex={0}
+                    role="button"
                   >
                     <td className="text-xs font-mono whitespace-nowrap" style={{ color: '#475569' }}>
                       {new Date(rec.timestamp).toLocaleString('en-IN', {
@@ -273,7 +303,33 @@ export default function Violations() {
             </tbody>
           </table>
         )}
+        {!loading && filtered.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-theme text-xs">
+            <span className="text-theme-muted">
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn-secondary py-1.5 px-3 text-xs"
+                disabled={page <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn-secondary py-1.5 px-3 text-xs"
+                disabled={page >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+      <ViolationDetailDrawer record={selected} onClose={() => setSelected(null)} />
     </div>
   )
 }

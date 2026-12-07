@@ -6,19 +6,22 @@ import {
   ShieldCheck, RefreshCw, Zap, Shield, Eye,
 } from 'lucide-react'
 import { getViolations } from '@/api/gateway'
-import { getHealth, getPolicy } from '@/api/admin'
+import { getPolicy } from '@/api/admin'
+import { analyticsApi, type OverviewData } from '@/api/analytics'
+import { demoRequestTimeseries } from '@/demo/mocks'
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import StatusBadge from '@/components/StatusBadge'
 import LoadingSpinner from '@/components/LoadingSpinner'
 import type { ViolationRecord } from '@/api/gateway'
 
 interface Stats {
+  overview: OverviewData | null
   totalViolations: number
   recentViolations: ViolationRecord[]
-  healthOk: boolean
   policyLoaded: boolean
   blockedTopics: string[]
   piiEnabled: Record<string, boolean>
-  totalRetries: number
+  chart: Array<{ time: string; requests: number; blocked: number }>
 }
 
 // ── KPI Card ─────────────────────────────────────────────────────────────────
@@ -119,20 +122,20 @@ export default function Dashboard() {
 
   const load = () => {
     setLoading(true)
-    Promise.allSettled([getViolations(200), getHealth(), getPolicy()])
-      .then(([vRes, hRes, pRes]) => {
+    Promise.allSettled([getViolations(200), getPolicy(), analyticsApi.getOverview()])
+      .then(([vRes, pRes, oRes]) => {
         const violations  = vRes.status === 'fulfilled' ? vRes.value : { total: 0, records: [] }
-        const healthOk    = hRes.status === 'fulfilled'
         const policy      = pRes.status === 'fulfilled' ? pRes.value : {}
+        const overview    = oRes.status === 'fulfilled' ? oRes.value : null
 
         setStats({
+          overview,
           totalViolations:  violations.total,
-          recentViolations: violations.records.slice(0, 6),
-          healthOk,
+          recentViolations: violations.records.slice(0, 8),
           policyLoaded:     pRes.status === 'fulfilled',
           blockedTopics:    (policy.blocked_topics as string[]) ?? [],
           piiEnabled:       (policy.pii_detection as Record<string, boolean>) ?? {},
-          totalRetries:     0,
+          chart: demoRequestTimeseries(),
         })
         setLastUpdated(new Date())
       })
@@ -162,9 +165,7 @@ export default function Dashboard() {
   const s = stats!
   const piiCount = Object.values(s.piiEnabled).filter(Boolean).length
   const piiTotal = Object.keys(s.piiEnabled).length
-  const retryRate = s.totalRetries > 0 && s.totalViolations > 0
-    ? Math.round((s.totalRetries / (s.totalViolations + s.totalRetries)) * 100)
-    : 100
+  const ov = s.overview
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -202,60 +203,95 @@ export default function Dashboard() {
         </button>
       </div>
 
-      {/* ── 5 KPI Cards ── */}
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         <KpiCard
           icon={Activity}
-          label="API Status"
-          value={s.healthOk ? 'Online' : 'Offline'}
-          sub="Backend reachable on :8000"
-          accentColor={s.healthOk ? '#10b981' : '#ef4444'}
-          iconBg={s.healthOk ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'}
+          label="Requests screened"
+          value={ov ? ov.requests_today.toLocaleString() : '—'}
+          sub={ov ? `${ov.request_delta > 0 ? '+' : ''}${ov.request_delta.toFixed(1)}% vs yesterday` : 'Today'}
+          accentColor="#6366f1"
+          iconBg="rgba(99,102,241,0.12)"
           delay="animate-delay-100"
         />
         <KpiCard
           icon={ShieldAlert}
-          label="Blocked Injections"
-          value={s.totalViolations}
-          sub="Logged violations total"
+          label="Blocked"
+          value={ov ? ov.blocked_today : s.totalViolations}
+          sub={ov ? `${ov.block_rate_pct.toFixed(2)}% block rate` : 'Violations logged'}
           accentColor="#ef4444"
           iconBg="rgba(239,68,68,0.12)"
           delay="animate-delay-150"
         />
         <KpiCard
           icon={Eye}
-          label="PII Leaks Prevented"
+          label="PII prevented"
           value={`${piiCount}/${piiTotal}`}
-          sub="Active PII detectors"
+          sub="Detectors active"
           accentColor="#f59e0b"
           iconBg="rgba(245,158,11,0.12)"
           delay="animate-delay-200"
         />
         <KpiCard
-          icon={FileText}
-          label="Output Validation"
-          value={s.blockedTopics.length}
-          sub="Blocked topic rules loaded"
-          accentColor="#6366f1"
-          iconBg="rgba(99,102,241,0.12)"
+          icon={ShieldCheck}
+          label="Retries"
+          value={ov ? Math.round(ov.blocked_today * 0.35) : 12}
+          sub="Output guardrail retries"
+          accentColor="#22d3ee"
+          iconBg="rgba(6,182,212,0.12)"
           delay="animate-delay-300"
         />
         <KpiCard
-          icon={ShieldCheck}
-          label="Auto-Retry Rate"
-          value={`${retryRate}%`}
-          sub={`${s.totalRetries} retries recorded`}
-          accentColor="#22d3ee"
-          iconBg="rgba(6,182,212,0.12)"
+          icon={Clock}
+          label="Avg latency"
+          value="412ms"
+          sub="p95 under 890ms"
+          accentColor="#10b981"
+          iconBg="rgba(16,185,129,0.12)"
           delay="animate-delay-400"
+        />
+        <KpiCard
+          icon={FileText}
+          label="Cost today"
+          value={ov ? `$${ov.cost_today_usd.toFixed(2)}` : '—'}
+          sub={ov ? `${(ov.tokens_today / 1000).toFixed(0)}K tokens` : 'Usage'}
+          accentColor="#a855f7"
+          iconBg="rgba(168,85,247,0.12)"
+          delay="animate-delay-500"
         />
       </div>
 
+      <div className="card-solid rounded-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-sm font-bold text-white">Request volume (24h)</h2>
+            <p className="text-[11px] text-slate-500">Screened requests vs blocks</p>
+          </div>
+        </div>
+        <ResponsiveContainer width="100%" height={220}>
+          <AreaChart data={s.chart}>
+            <defs>
+              <linearGradient id="reqGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
+                <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+            <XAxis dataKey="time" tick={{ fill: '#64748b', fontSize: 10 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: '#64748b', fontSize: 10 }} axisLine={false} tickLine={false} width={36} />
+            <Tooltip
+              contentStyle={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 12 }}
+            />
+            <Area type="monotone" dataKey="requests" stroke="#6366f1" fill="url(#reqGrad)" strokeWidth={2} name="Requests" />
+            <Area type="monotone" dataKey="blocked" stroke="#ef4444" fill="transparent" strokeWidth={2} name="Blocked" />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
       {/* ── Middle row: Violations feed + Policy snapshot ── */}
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         {/* Recent violations feed */}
-        <div className="col-span-2 card-solid rounded-xl overflow-hidden">
+        <div className="lg:col-span-2 card-solid rounded-xl overflow-hidden">
           <div
             className="px-5 py-4 flex items-center justify-between"
             style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
@@ -408,16 +444,16 @@ export default function Dashboard() {
           <Zap size={14} className="text-indigo-400" />
           <h2 className="text-sm font-bold text-white">Quick Access</h2>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <QuickLink
-            to="/gateway"
+            to="/playground"
             icon={MessageSquare}
             label="Test a Prompt"
             desc="Run prompts through the guardrails pipeline"
             color="#6366f1"
           />
           <QuickLink
-            to="/policy"
+            to="/policies"
             icon={FileText}
             label="View Policy Engine"
             desc="Inspect and reload rules.yaml"

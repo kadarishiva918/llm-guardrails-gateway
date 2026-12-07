@@ -2,6 +2,8 @@
  * Policies API — typed wrappers for /v1/policies/* endpoints.
  */
 import client from './client'
+import { getDemoMode } from '@/demo/state'
+import { DEMO_POLICIES, demoPolicyDetail } from '@/demo/mocks'
 
 export interface PolicySummary {
   id: string
@@ -49,11 +51,20 @@ export interface PolicySearchResult {
 }
 
 export const policiesApi = {
-  list: (params?: { department?: string; is_active?: boolean }) =>
-    client.get<PolicySummary[]>('/v1/policies', { params }).then(r => r.data),
+  list: async (params?: { department?: string; is_active?: boolean }) => {
+    if (getDemoMode()) {
+      let list = [...DEMO_POLICIES]
+      if (params?.department) list = list.filter(p => p.department === params.department)
+      if (params?.is_active != null) list = list.filter(p => p.is_active === params.is_active)
+      return list
+    }
+    return client.get<PolicySummary[]>('/v1/policies', { params }).then(r => r.data)
+  },
 
-  get: (slug: string) =>
-    client.get<PolicyDetail>(`/v1/policies/${slug}`).then(r => r.data),
+  get: async (slug: string) => {
+    if (getDemoMode()) return demoPolicyDetail(slug)
+    return client.get<PolicyDetail>(`/v1/policies/${slug}`).then(r => r.data)
+  },
 
   history: (slug: string) =>
     client.get<PolicySummary[]>(`/v1/policies/${slug}/history`).then(r => r.data),

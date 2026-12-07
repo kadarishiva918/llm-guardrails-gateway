@@ -2,14 +2,20 @@
  * Login Page — JWT authentication form.
  * Redirects to dashboard on success, shows inline error on failure.
  */
-import { useState, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Shield, Loader2, AlertCircle, Lock, User } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import { useDemo } from '@/contexts/DemoContext'
 
 export default function Login() {
-  const { login } = useAuth()
+  const { login, user, isLoading: authLoading } = useAuth()
+  const { isDemoMode } = useDemo()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!authLoading && user) navigate('/', { replace: true })
+  }, [authLoading, user, navigate])
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -35,7 +41,7 @@ export default function Login() {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center bg-[#0a0f1e] bg-grid"
+      className="min-h-screen flex items-center justify-center bg-theme-page bg-grid"
       style={{
         backgroundImage:
           'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(99,102,241,0.12) 0%, transparent 70%)',
@@ -97,9 +103,9 @@ export default function Login() {
                   type="text"
                   value={username}
                   onChange={e => setUsername(e.target.value)}
-                  required
+                  required={!isDemoMode}
                   autoComplete="username"
-                  placeholder="admin"
+                  placeholder={isDemoMode ? 'demo' : 'admin'}
                   className="w-full pl-9 pr-4 py-2.5 rounded-lg text-sm bg-white/5 border border-white/10 text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition"
                 />
               </div>
@@ -120,9 +126,9 @@ export default function Login() {
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  required
+                  required={!isDemoMode}
                   autoComplete="current-password"
-                  placeholder="••••••••"
+                  placeholder={isDemoMode ? 'any password' : '••••••••'}
                   className="w-full pl-9 pr-4 py-2.5 rounded-lg text-sm bg-white/5 border border-white/10 text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition"
                 />
               </div>
@@ -158,7 +164,9 @@ export default function Login() {
           </form>
 
           <p className="text-center text-xs text-slate-600 mt-6">
-            Default credentials: <span className="text-slate-400">admin / ChangeMe123!</span>
+            {isDemoMode
+              ? 'Demo mode — sign in with any username to explore the dashboard.'
+              : <>Default credentials: <span className="text-slate-400">admin / ChangeMe123!</span></>}
           </p>
         </div>
       </div>

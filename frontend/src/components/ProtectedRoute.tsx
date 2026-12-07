@@ -4,6 +4,7 @@
  */
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
+import { useDemo } from '@/contexts/DemoContext'
 import { Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -17,8 +18,9 @@ const ROLE_RANK = { viewer: 0, policy_editor: 1, admin: 2 }
 
 export default function ProtectedRoute({ children, minRole }: Props) {
   const { user, isLoading } = useAuth()
+  const { isChecking: demoChecking } = useDemo()
 
-  if (isLoading) {
+  if (isLoading || demoChecking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0a0f1e]">
         <Loader2 size={32} className="animate-spin text-indigo-400" />

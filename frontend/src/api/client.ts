@@ -3,14 +3,14 @@
  * Token is managed by AuthContext and stored in localStorage.
  */
 import axios from 'axios'
+import { getApiBaseUrl, getBasename } from '@/config/env'
 
 const client = axios.create({
-  baseURL: '',          // Vite proxy handles /v1, /auth, /admin → port 8000
+  baseURL: getApiBaseUrl(),
   timeout: 60_000,
   headers: { 'Content-Type': 'application/json' },
 })
 
-// Response interceptor — convert 401 to redirect
 client.interceptors.response.use(
   r => r,
   err => {
@@ -18,8 +18,9 @@ client.interceptors.response.use(
       localStorage.removeItem('gw_access_token')
       localStorage.removeItem('gw_refresh_token')
       delete client.defaults.headers.common['Authorization']
+      const loginPath = `${getBasename()}/login`.replace(/\/+/g, '/')
       if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login'
+        window.location.href = loginPath
       }
     }
     return Promise.reject(err)

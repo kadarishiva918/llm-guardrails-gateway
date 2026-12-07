@@ -18,11 +18,13 @@ jsonschema>=4.22.0                 # Output schema validation
 # ── Data Layer ────────────────────────────────────────────────────────────────
 sqlalchemy[asyncio]>=2.0.0         # Async ORM
 asyncpg>=0.29.0                    # Async PostgreSQL driver
+aiosqlite>=0.22.0                  # Async SQLite driver
 alembic>=1.13.0                    # Database migrations
 
 # ── Authentication ────────────────────────────────────────────────────────────
 python-jose[cryptography]>=3.3.0   # JWT tokens (HS256)
 passlib[bcrypt]>=1.7.4             # Password hashing
+bcrypt>=4.2.0                      # Password hashing backend
 
 # ── Caching / Rate Limiting ───────────────────────────────────────────────────
 redis[asyncio]>=5.0.0              # Redis async client

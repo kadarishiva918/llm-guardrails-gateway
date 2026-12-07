@@ -1,8 +1,5 @@
 /**
  * Auth Context — JWT token management and current user state.
- *
- * Stores tokens in localStorage, automatically adds Authorization header
- * to the axios client, and provides login/logout helpers.
  */
 import {
   createContext,
@@ -13,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import client from '@/api/client'
+import { useDemo } from '@/contexts/DemoContext'
 
 interface User {
   id: string
@@ -32,6 +30,14 @@ interface AuthContextValue {
   isPolicyEditor: boolean
 }
 
+const DEMO_USER: User = {
+  id: 'demo-user',
+  username: 'demo',
+  email: 'demo@guardrails.local',
+  role: 'admin',
+  is_active: true,
+}
+
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   token: null,
@@ -46,18 +52,27 @@ const TOKEN_KEY = 'gw_access_token'
 const REFRESH_KEY = 'gw_refresh_token'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { isDemoMode, isChecking: demoChecking } = useDemo()
   const [user, setUser] = useState<User | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  // Restore token on mount
   useEffect(() => {
+    if (demoChecking) return
+
+    if (isDemoMode) {
+      setUser(DEMO_USER)
+      setToken(null)
+      setIsLoading(false)
+      return
+    }
+
     const saved = localStorage.getItem(TOKEN_KEY)
     if (saved) {
       setToken(saved)
       client.defaults.headers.common['Authorization'] = `Bearer ${saved}`
-      // Fetch user profile
-      client.get('/auth/me')
+      client
+        .get('/auth/me')
         .then(r => setUser(r.data))
         .catch(() => {
           localStorage.removeItem(TOKEN_KEY)
@@ -68,32 +83,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       setIsLoading(false)
     }
-  }, [])
+  }, [isDemoMode, demoChecking])
 
-  const login = useCallback(async (username: string, password: string) => {
-    const resp = await client.post('/auth/login', { username, password })
-    const { access_token, refresh_token } = resp.data
-    localStorage.setItem(TOKEN_KEY, access_token)
-    localStorage.setItem(REFRESH_KEY, refresh_token)
-    client.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
-    setToken(access_token)
-    const me = await client.get('/auth/me')
-    setUser(me.data)
-  }, [])
+  const login = useCallback(
+    async (username: string, password: string) => {
+      if (isDemoMode) {
+        setUser({ ...DEMO_USER, username: username || 'demo' })
+        return
+      }
+      const resp = await client.post('/auth/login', { username, password })
+      const { access_token, refresh_token } = resp.data
+      localStorage.setItem(TOKEN_KEY, access_token)
+      localStorage.setItem(REFRESH_KEY, refresh_token)
+      client.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
+      setToken(access_token)
+      const me = await client.get('/auth/me')
+      setUser(me.data)
+    },
+    [isDemoMode],
+  )
 
   const logout = useCallback(() => {
+    if (isDemoMode) {
+      setUser(DEMO_USER)
+      return
+    }
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(REFRESH_KEY)
     delete client.defaults.headers.common['Authorization']
     setToken(null)
     setUser(null)
-  }, [])
+  }, [isDemoMode])
 
   const isAdmin = user?.role === 'admin'
   const isPolicyEditor = user?.role === 'admin' || user?.role === 'policy_editor'
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, logout, isAdmin, isPolicyEditor }}>
+    <AuthContext.Provider
+      value={{ user, token, isLoading, login, logout, isAdmin, isPolicyEditor }}
+    >
       {children}
     </AuthContext.Provider>
   )
